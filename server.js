@@ -43,6 +43,7 @@ function baseHeaders(jwt) {
   const h = {
     'Content-Type': 'application/json',
     'Accept': 'application/json',
+    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
     'X-UserType': 'USER',
     'X-SourceID': 'WEB',
     'X-ClientLocalIP': '127.0.0.1',
@@ -52,6 +53,15 @@ function baseHeaders(jwt) {
   };
   if (jwt) h['Authorization'] = 'Bearer ' + jwt;
   return h;
+}
+
+async function parseResponse(res) {
+  const text = await res.text();
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new Error(`Angel One Blocked (${res.status}): ${text.slice(0, 120)}`);
+  }
 }
 
 async function getJwt(forceRefresh = false) {
@@ -71,7 +81,7 @@ async function getJwt(forceRefresh = false) {
       totp: generateTOTP(TOTP_SECRET)
     })
   });
-  const data = await res.json();
+  const data = await parseResponse(res);
   if (!data || !data.status || !data.data || !data.data.jwtToken) {
     throw new Error((data && data.message) || 'Login failed');
   }
@@ -90,7 +100,7 @@ async function fetchLtp(exchange, symboltoken, retry = true) {
       exchangeTokens: { [exchange]: [String(symboltoken)] }
     })
   });
-  const data = await res.json();
+  const data = await parseResponse(res);
   if (retry && (!data || !data.status)) {
     cachedJwt = null;
     return fetchLtp(exchange, symboltoken, false);
